@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { studentsService } from "@/services/students.service";
+import UploadPictureModal from "@/components/students/UploadPictureModal";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,7 +20,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { AlertCircle, CheckCircle2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, Camera } from "lucide-react";
 
 const studentSchema = z.object({
   first_name: z.string().min(1, "El nombre es requerido"),
@@ -29,19 +30,20 @@ const studentSchema = z.object({
 });
 
 export default function StudentsPage() {
-  const [students, setStudents] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
+  const [students, setStudents]           = useState([]);
+  const [isLoading, setIsLoading]         = useState(true);
+  const [error, setError]                 = useState("");
+  const [success, setSuccess]             = useState("");
+
+  // Modal state
+  const [modalStudent, setModalStudent]   = useState(null);   // student for which modal is open
 
   const {
     register,
     handleSubmit,
     reset,
     formState: { errors, isSubmitting },
-  } = useForm({
-    resolver: zodResolver(studentSchema),
-  });
+  } = useForm({ resolver: zodResolver(studentSchema) });
 
   const loadStudents = async () => {
     try {
@@ -55,9 +57,7 @@ export default function StudentsPage() {
     }
   };
 
-  useEffect(() => {
-    loadStudents();
-  }, []);
+  useEffect(() => { loadStudents(); }, []);
 
   const onSubmit = async (data) => {
     try {
@@ -72,6 +72,16 @@ export default function StudentsPage() {
     }
   };
 
+  /**
+   * Called by UploadPictureModal after a successful upload.
+   * Merges the updated student into the list without a full reload.
+   */
+  function handlePictureSuccess(updatedStudent) {
+    setStudents((prev) =>
+      prev.map((s) => (s.id === updatedStudent.id ? updatedStudent : s))
+    );
+  }
+
   return (
     <div className="space-y-6">
       <div>
@@ -80,6 +90,7 @@ export default function StudentsPage() {
       </div>
 
       <div className="grid gap-6 md:grid-cols-3">
+        {/* ── Create student form ── */}
         <div className="md:col-span-1">
           <Card>
             <CardHeader>
@@ -116,7 +127,7 @@ export default function StudentsPage() {
                     <p className="text-sm text-red-500">{errors.phone.message}</p>
                   )}
                 </div>
-                
+
                 <Button type="submit" className="w-full" disabled={isSubmitting}>
                   {isSubmitting ? "Guardando..." : "Guardar Estudiante"}
                 </Button>
@@ -141,6 +152,7 @@ export default function StudentsPage() {
           </Card>
         </div>
 
+        {/* ── Student list ── */}
         <div className="md:col-span-2">
           <Card>
             <CardHeader>
@@ -156,15 +168,33 @@ export default function StudentsPage() {
                   <Table>
                     <TableHeader>
                       <TableRow>
+                        <TableHead>Foto</TableHead>
                         <TableHead>Nombre</TableHead>
                         <TableHead>Email</TableHead>
                         <TableHead>Teléfono</TableHead>
                         <TableHead>Fecha Registro</TableHead>
+                        <TableHead>Acciones</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {students.map((student) => (
                         <TableRow key={student.id}>
+                          {/* Profile picture thumbnail */}
+                          <TableCell>
+                            {student.profile_picture ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={student.profile_picture}
+                                alt={`${student.first_name} ${student.last_name}`}
+                                className="h-10 w-10 rounded-full object-cover border border-gray-200"
+                              />
+                            ) : (
+                              <div className="h-10 w-10 rounded-full bg-gray-100 flex items-center justify-center text-gray-400 text-xs font-semibold border border-gray-200">
+                                {student.first_name[0]}{student.last_name[0]}
+                              </div>
+                            )}
+                          </TableCell>
+
                           <TableCell className="font-medium">
                             {student.first_name} {student.last_name}
                           </TableCell>
@@ -172,6 +202,18 @@ export default function StudentsPage() {
                           <TableCell>{student.phone}</TableCell>
                           <TableCell>
                             {new Date(student.created_at).toLocaleDateString()}
+                          </TableCell>
+
+                          {/* Open upload modal */}
+                          <TableCell>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setModalStudent(student)}
+                              title="Upload profile picture"
+                            >
+                              <Camera className="h-4 w-4" />
+                            </Button>
                           </TableCell>
                         </TableRow>
                       ))}
@@ -183,6 +225,15 @@ export default function StudentsPage() {
           </Card>
         </div>
       </div>
+
+      {/* ── Upload Picture Modal ── */}
+      {modalStudent && (
+        <UploadPictureModal
+          student={modalStudent}
+          onClose={() => setModalStudent(null)}
+          onSuccess={handlePictureSuccess}
+        />
+      )}
     </div>
   );
 }

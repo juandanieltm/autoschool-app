@@ -6,6 +6,12 @@ class StudentSerializer(serializers.ModelSerializer):
         model = Student
         fields = '__all__'
 
+class StudentPictureSerializer(serializers.ModelSerializer):
+    """Serializer used exclusively for updating the profile picture of a student."""
+    class Meta:
+        model = Student
+        fields = ['id', 'profile_picture']
+
 class InstructorSerializer(serializers.ModelSerializer):
     class Meta:
         model = Instructor
